@@ -486,7 +486,10 @@ def publish_umm_var(
         # This will be converted into a single string that can be returned to
         # the end-user. Multiple errors will be combined into a single string,
         # e.g.: '#: CMR error 1\n  #: CMR error 2'
-        return '\n  '.join(response.json()['errors'])
+        try:
+            return '\n  '.join(response.json()['errors'])
+        except (requests.exceptions.JSONDecodeError, KeyError):
+            return f'HTTP {response.status_code} {response.reason}: {url_endpoint}'
 
 
 def publish_all_umm_var(
