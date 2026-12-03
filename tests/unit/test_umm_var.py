@@ -28,6 +28,7 @@ from varinfo.umm_var import (
     get_first_matched_attribute,
     get_json_serializable_value,
     get_metadata_specification,
+    get_sanitised_variable_name,
     get_umm_var,
     get_umm_var_dtype,
     get_valid_ranges,
@@ -948,24 +949,6 @@ class TestUmmVar(TestCase):
         """Check if the response from `publish_umm_var` contains
         the expected content for a successful or failed request.
         """
-        # Create `mock_successful_response` for a successful request
-        # and set its return_value
-        mock_successful_response = Mock(spec=requests.Response)
-        mock_successful_response.ok = True
-        mock_successful_response.json.return_value = {'concept-id': 'Variable-ID'}
-
-        # Create `mock_failed_response` for a failed request
-        # and set its return_value
-        failure_json = {'errors': ['Failed request']}
-        mock_failed_response = Mock(spec=requests.Response)
-        mock_failed_response.ok = False
-        mock_failed_response.status_code = 400
-        mock_failed_response.json.return_value = failure_json
-
-        # Set the side_effect so the mock returns the correct response
-        # depending on the test case
-        mock_requests_put.side_effect = [mock_successful_response, mock_failed_response]
-
         # Request inputs
         umm_var_dict = {
             'LongName': 'Successful',
@@ -977,25 +960,68 @@ class TestUmmVar(TestCase):
             },
         }
 
-        # Test successful request
-        successful_response = publish_umm_var(
-            self.collection_concept_id, umm_var_dict, self.bearer_token_header, CMR_UAT
-        )
-        self.assertEqual(successful_response, 'Variable-ID')
+        with self.subTest('Successful response'):
+            mock_requests_put.reset_mock()
 
-        # Test failed request
-        # Set `collection_id` to 'Failed-Variable-Concept-ID'
-        # to test failed request
-        failed_response = publish_umm_var(
-            'Failed-Variable-Concept-ID',
-            umm_var_dict,
-            self.bearer_token_header,
-            CMR_UAT,
-        )
+            mock_successful_response = Mock(spec=requests.Response)
+            mock_successful_response.ok = True
+            mock_successful_response.json.return_value = {'concept-id': 'Variable-ID'}
+            mock_requests_put.return_value = mock_successful_response
 
-        # Failure has a single error, so the expected output is just that one
-        # error string.
-        self.assertEqual(failed_response, failure_json['errors'][0])
+            successful_response = publish_umm_var(
+                self.collection_concept_id,
+                umm_var_dict,
+                self.bearer_token_header,
+                CMR_UAT,
+            )
+            self.assertEqual(successful_response, 'Variable-ID')
+
+        with self.subTest('Unsuccessful JSON-format response'):
+            mock_requests_put.reset_mock()
+
+            failure_json = {'errors': ['Failed request']}
+            mock_failed_response = Mock(spec=requests.Response)
+            mock_failed_response.ok = False
+            mock_failed_response.status_code = 400
+            mock_failed_response.json.return_value = failure_json
+            mock_requests_put.return_value = mock_failed_response
+
+            failed_response = publish_umm_var(
+                'Failed-Variable-Concept-ID',
+                umm_var_dict,
+                self.bearer_token_header,
+                CMR_UAT,
+            )
+
+            # Failure has a single error, so the expected output is just that one
+            # error string.
+            self.assertEqual(failed_response, failure_json['errors'][0])
+
+        with self.subTest('Unsuccessful non-JSON-format response'):
+            mock_requests_put.reset_mock()
+
+            failure_non_json = 'Terrible failure'
+            mock_failed_non_json_response = Mock(spec=requests.Response)
+            mock_failed_non_json_response.ok = False
+            mock_failed_non_json_response.status_code = 404
+            mock_failed_non_json_response.json.side_effect = (
+                requests.exceptions.JSONDecodeError("JSON Error", "", 0)
+            )
+            mock_failed_non_json_response.reason = failure_non_json
+            mock_requests_put.return_value = mock_failed_non_json_response
+
+            failed_response = publish_umm_var(
+                'Other-Failed-Variable-Concept-ID',
+                umm_var_dict,
+                self.bearer_token_header,
+                CMR_UAT,
+            )
+
+            self.assertTrue(
+                failed_response.startswith(
+                    'HTTP 404 Terrible failure: https://cmr.uat.earthdata.nasa.gov'
+                )
+            )
 
     @patch('requests.put')
     def test_publish_all_umm_var(self, mock_requests_put):
@@ -1050,6 +1076,50 @@ class TestUmmVar(TestCase):
         expected_output = {'Variable_1': 'Variable-ID', 'Variable_2': 'Failed request'}
         self.assertEqual(len(actual_output), 2)
         self.assertEqual(actual_output, expected_output)
+
+    def test_get_sanitised_variable_name(self):
+        """Ensure a URL-compatible variable name is returned."""
+        with self.subTest('No changes to already reasonable variable name'):
+            self.assertEqual(
+                get_sanitised_variable_name('time'),
+                'time',
+            )
+
+        with self.subTest('Leading slash is removed'):
+            self.assertEqual(
+                get_sanitised_variable_name('/time'),
+                'time',
+            )
+
+        with self.subTest('Leading space is removed'):
+            self.assertEqual(
+                get_sanitised_variable_name(' time'),
+                'time',
+            )
+
+        with self.subTest('Leading comma is removed'):
+            self.assertEqual(
+                get_sanitised_variable_name(',time'),
+                'time',
+            )
+
+        with self.subTest('Internal slash swapped for underscore'):
+            self.assertEqual(
+                get_sanitised_variable_name('/Grid/time'),
+                'Grid_time',
+            )
+
+        with self.subTest('Internal space swapped for underscore'):
+            self.assertEqual(
+                get_sanitised_variable_name('time with space'),
+                'time_with_space',
+            )
+
+        with self.subTest('Internal comma swapped for underscore'):
+            self.assertEqual(
+                get_sanitised_variable_name('time,corrected'),
+                'time_corrected',
+            )
 
     def test_generate_variable_native_id(self):
         """Ensure a native ID is created as expected. The concept ID is
