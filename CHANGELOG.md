@@ -4,7 +4,7 @@ earthdata-varinfo follows semantic versioning. All notable changes to this
 project will be documented in this file. The format is based on
 [Keep a Changelog](http://keepachangelog.com/en/1.0.0/).
 
-## [v5.2.3] - 2026-10-22
+## [v5.2.4] - 2026-12-18
 
 ### Fixed
 
@@ -12,6 +12,17 @@ project will be documented in this file. The format is based on
   `valid_range` metadata attribute of variables parsed from NetCDF-4 files.
   netCDF4-python returns this attribute as a `numpy.ndarray`, which was not
   recognised, so `ValidRanges` was omitted from generated UMM-Var records.
+
+## [v5.2.3] - 2026-11-25
+
+### Changed
+
+* Commas are now excluded from UMM-Var native IDs. These characters cause
+  errors when trying to ingest or update UMM-Var records, as the native ID is
+  used as part of the CMR URL path. While the CF Conventions recommend that
+  variable, dimension, attribute and groups names only comprise letters, digits
+  and underscores (see [here](https://cfconventions.org/Data/cf-conventions/cf-conventions-1.13/cf-conventions.html#_naming_conventions)),
+  in some existing collections do not follow these recommendations.
 
 ## [v5.2.2] - 2026-10-14
 
