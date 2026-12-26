@@ -9,7 +9,7 @@ import xml.etree.ElementTree as ET
 
 from jsonschema import validate as validate_json, ValidationError
 from netCDF4 import Dataset
-from numpy import int32, float64
+from numpy import int32, float32, float64
 import requests
 from cmr import CMR_UAT
 
@@ -717,6 +717,22 @@ class TestUmmVar(TestCase):
                 get_fill_values(self.atl03_varinfo.get_variable('/ds_surf_type'))
             )
 
+        with self.subTest('Variable with NaN _FillValue returns None'):
+            nan_fill_variable = VariableFromDmr(
+                ET.fromstring(
+                    '<Float32 name="variable">'
+                    '  <Attribute name="_FillValue" type="Float32">'
+                    '    <Value>NaN</Value>'
+                    '  </Attribute>'
+                    '</Float32>'
+                ),
+                self.atl03_config,
+                '',
+                '/variable',
+                {},
+            )
+            self.assertIsNone(get_fill_values(nan_fill_variable))
+
     def test_get_umm_var_dtype(self):
         """Ensure that, for a UMM-Var compatible type, the input data type is
         returned. Otherwise the default is 'OTHER'.
@@ -761,6 +777,15 @@ class TestUmmVar(TestCase):
             serializable_value = get_json_serializable_value(float64(43.21))
             self.assertEqual(serializable_value, 43.21)
             self.assertIsInstance(serializable_value, float)
+
+        with self.subTest('NaN and infinite values return None'):
+            for non_finite_value in [
+                float32('nan'),
+                float64('inf'),
+                float('nan'),
+                float('-inf'),
+            ]:
+                self.assertIsNone(get_json_serializable_value(non_finite_value))
 
         with self.subTest('Non-numpy value passes through unchanged'):
             input_value = 'string value'

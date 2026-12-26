@@ -4,6 +4,15 @@ earthdata-varinfo follows semantic versioning. All notable changes to this
 project will be documented in this file. The format is based on
 [Keep a Changelog](http://keepachangelog.com/en/1.0.0/).
 
+## [v5.2.4] - 2026-12-27
+
+### Fixed
+
+* `NaN` and infinite metadata attribute values, such as a `_FillValue` of
+  `NaN`, are now omitted from UMM-Var records. These values cannot be
+  represented in JSON, so they caused `publish_umm_var` to raise an exception
+  and `export_umm_var_to_json` to write invalid JSON.
+
 ## [v5.2.3] - 2026-11-25
 
 ### Changed
@@ -324,6 +333,7 @@ to the repository include updated documentation and files outlined by the
 For more information on internal releases prior to NASA open-source approval,
 see `legacy-CHANGELOG.md`.
 
+[v5.2.4]: https://github.com/nasa/earthdata-varinfo/releases/tag/5.2.4
 [v5.2.3]: https://github.com/nasa/earthdata-varinfo/releases/tag/5.2.3
 [v5.2.2]: https://github.com/nasa/earthdata-varinfo/releases/tag/5.2.2
 [v5.2.1]: https://github.com/nasa/earthdata-varinfo/releases/tag/5.2.1
