@@ -33,6 +33,7 @@ for record in umm_var_records:
 
 from __future__ import annotations
 
+from math import isfinite
 from os import makedirs
 from os.path import isfile, join as join_path
 from typing import Any
@@ -375,11 +376,15 @@ def get_json_serializable_value(input_value: Any) -> Any:
     """Ensure the value is JSON serializable, as some numpy float and integer
     types are not.
 
+    NaN and infinite values have no JSON representation, and the numeric
+    fields in the UMM-Var schema cannot contain them. For these, None is
+    returned, so that the value is omitted from the UMM-Var record.
+
     """
     if isinstance(input_value, np_integer):
         output_value = int(input_value)
-    elif isinstance(input_value, np_floating):
-        output_value = float(input_value)
+    elif isinstance(input_value, (float, np_floating)):
+        output_value = float(input_value) if isfinite(input_value) else None
     else:
         output_value = input_value
 
